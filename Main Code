@@ -1,0 +1,111 @@
+# =========================================
+# REQUIRED LIBRARIES & INSTALL COMMANDS
+# =========================================
+# pip install pandas
+# pip install nltk
+# pip install scikit-learn
+# pip install seaborn
+# pip install matplotlib
+# =========================================
+
+
+
+import pandas as pd
+import nltk
+from sklearn.model_selection import train_test_split
+from nltk.corpus import stopwords
+from nltk.stem import WordNetLemmatizer
+from nltk.tokenize import word_tokenize
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.ensemble import RandomForestClassifier
+import string
+from sklearn.metrics import precision_score, f1_score
+from sklearn.metrics import classification_report, accuracy_score
+from sklearn.metrics import accuracy_score, precision_score, f1_score, classification_report
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+fake = pd.read_csv('D:\\ML Project\\Data\\Fake.csv')
+true = pd.read_csv('D:\\ML Project\\Data\\True.csv')
+fake['LABEL'] = '0'
+true['LABEL'] = '1'
+data = pd.concat([fake, true], axis=0).sample(frac=1).reset_index(drop=True)
+data.to_csv('D:\\ML Project\\Data\\combined.csv', index=False)
+
+nltk.download('punkt')
+nltk.download('punkt_tab')
+nltk.download('stopwords')
+nltk.download('wordnet')
+
+print(data.columns)
+print(data[['title', 'text', 'LABEL']].head())
+
+stop_words = set(stopwords.words('english'))
+lemmatizer = WordNetLemmatizer()
+def preprocess_text(text):
+    text = text.lower()
+    tokens = word_tokenize(text)
+    clean_tokens = [
+        lemmatizer.lemmatize(token)
+        for token in tokens
+        if token not in string.punctuation and token not in stop_words
+    ]
+    return ' '.join(clean_tokens)
+
+data['processed_text'] = data['text'].apply(preprocess_text)
+
+X = data['processed_text']
+Y = data['LABEL']
+
+X_train, X_test, Y_train, Y_test = train_test_split(X, Y, test_size=0.2, random_state=42)
+
+tfidf_vectorizer = TfidfVectorizer()
+X_train_tfidf = tfidf_vectorizer.fit_transform(X_train)
+X_test_tfidf = tfidf_vectorizer.transform(X_test)
+
+lr = LogisticRegression()
+lr.fit(X_train_tfidf, Y_train)
+nb_model = MultinomialNB()
+nb_model.fit(X_train_tfidf, Y_train)
+rf_model = RandomForestClassifier()
+rf_model.fit(X_train_tfidf, Y_train)
+
+Y_pred = lr.predict(X_test_tfidf)
+print("Accuracy:", accuracy_score(Y_test, Y_pred))
+print("Precision:", precision_score(Y_test, Y_pred, pos_label='0'))
+print("F1 Score:", f1_score(Y_test, Y_pred, pos_label='0'))
+print("\nClassification Report:\n", classification_report(Y_test, Y_pred))
+
+Y_pred = nb_model.predict(X_test_tfidf)
+print("Accuracy:", accuracy_score(Y_test, Y_pred))
+print("Precision:", precision_score(Y_test, Y_pred, pos_label='0'))
+print("F1 Score:", f1_score(Y_test, Y_pred, pos_label='0'))
+
+Y_pred = rf_model.predict(X_test_tfidf)
+print("Accuracy:", accuracy_score(Y_test, Y_pred))
+print("Precision:", precision_score(Y_test, Y_pred, pos_label='0'))
+print("F1 Score:", f1_score (Y_test, Y_pred, pos_label='0'))
+
+def predict_from_input(text):
+    text_vector = tfidf_vectorizer.transform([text])
+    nb_pred = nb_model.predict(text_vector)[0]
+    rf_pred = rf_model.predict(text_vector)[0]
+
+    results = pd.DataFrame({
+        'Model': ['Naive Bayes', 'Random Forest'],
+        'Prediction': [nb_pred, rf_pred],
+        'Label': ['Real' if nb_pred == '1' else 'Fake', 'Real' if rf_pred == '1' else 'Fake']
+    })
+
+    print("\n=== Prediction Results ===")
+    print(results.to_string(index=False))
+if __name__ == "__main__":
+    while True:
+        user_input = input("\nEnter a news headline or article (or type 'exit' to quit):\n> ")
+        if user_input.lower() == 'exit':
+            print("Exiting...")
+            break
+        predict_from_input(user_input)
